@@ -5,6 +5,7 @@ on:
   push:
     tags:
       - 'ios-realtime-off-*'
+      - 'ios-reduced-realtime-*'
 
 permissions:
   contents: read
