@@ -1,35 +1,27 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fluxdo/services/message_bus_service.dart';
+import 'package:fluxdo/providers/message_bus/topic_tracking_providers.dart';
 
 void main() {
   setUp(() {
     debugDefaultTargetPlatformOverride = null;
-    MessageBusService().stopAll();
   });
 
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
-    MessageBusService().stopAll();
   });
 
-  group('MessageBusService iOS realtime guard', () {
-    test('subscribe does not start polling on iOS', () {
+  group('iOS reduced realtime policy', () {
+    test('reduces global realtime channels on iOS', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      final service = MessageBusService();
 
-      service.subscribe('/latest', (_) {});
-
-      expect(service.isPolling, isFalse);
+      expect(shouldReduceGlobalRealtimeOnIOS, isTrue);
     });
 
-    test('subscribeWithMessageId does not start polling on iOS', () {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      final service = MessageBusService();
+    test('keeps global realtime channels on Android', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
-      service.subscribeWithMessageId('/notification/1', (_) {}, 42);
-
-      expect(service.isPolling, isFalse);
+      expect(shouldReduceGlobalRealtimeOnIOS, isFalse);
     });
   });
 }

@@ -6,6 +6,9 @@ import '../../services/background/ios_background_fetch.dart';
 import '../discourse_providers.dart';
 import 'message_bus_service_provider.dart';
 
+bool get shouldReduceGlobalRealtimeOnIOS =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
 /// 话题追踪状态元数据 Provider（MessageBus 频道初始 message ID）
 final topicTrackingStateMetaProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   final service = ref.watch(discourseServiceProvider);
@@ -322,7 +325,7 @@ class MessageBusInitNotifier extends Notifier<void> {
   void build() {
     final messageBus = ref.watch(messageBusServiceProvider);
     final currentUser = ref.watch(currentUserProvider).value;
-    final metaAsync = ref.watch(topicTrackingStateMetaProvider);
+    final reduceRealtime = shouldReduceGlobalRealtimeOnIOS;
     
     // 清理之前的订阅
     if (_allCallbacks.isNotEmpty) {
@@ -352,6 +355,12 @@ class MessageBusInitNotifier extends Notifier<void> {
       sharedSessionKey: preloaded.sharedSessionKey,
     );
 
+    if (reduceRealtime) {
+      debugPrint('[MessageBusInit] iOS reduced realtime: skip topic-tracking channels');
+      return;
+    }
+
+    final metaAsync = ref.watch(topicTrackingStateMetaProvider);
     final meta = metaAsync.value;
     if (meta == null) {
       debugPrint('[MessageBusInit] topicTrackingStateMeta 未加载');
@@ -438,6 +447,11 @@ class LatestChannelNotifier extends Notifier<TopicListIncomingState> {
   TopicListIncomingState build() {
     // 确保 MessageBus 已 configure（域名配置），避免用主站域名轮询
     ref.watch(messageBusInitProvider);
+    if (shouldReduceGlobalRealtimeOnIOS) {
+      debugPrint('[LatestChannel] iOS reduced realtime: skip /latest and /new');
+      return const TopicListIncomingState();
+    }
+
     final messageBus = ref.watch(messageBusServiceProvider);
 
     // 构建静音分类 ID 集合（对齐网页版 muted_category_ids + indirectly_muted_category_ids）
