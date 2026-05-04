@@ -164,6 +164,10 @@ mixin _TopicsMixin on _DiscourseServiceBase {
         ? Options(headers: {
             'Discourse-Track-View': '1',
             'Discourse-Track-View-Topic-Id': '$id',
+          }, extra: {
+            // iOS 上 Headless WebView 适配器偶发关闭后，会导致话题详情无法打开。
+            // 详情页普通 JSON 请求不依赖浏览器 TLS 指纹，优先保证可读性。
+            'skipWebViewAdapter': true,
           })
         : null;
     final response = await _dio.get(
@@ -185,6 +189,9 @@ mixin _TopicsMixin on _DiscourseServiceBase {
     final options = trackVisit
         ? Options(headers: {
             'Discourse-Track-View': '1',
+          }, extra: {
+            // 与 getTopicDetail 保持一致，避免详情页请求被已关闭的 WebView adapter 拦截。
+            'skipWebViewAdapter': true,
           })
         : null;
     final response = await _dio.get(

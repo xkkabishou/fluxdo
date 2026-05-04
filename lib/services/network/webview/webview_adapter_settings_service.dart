@@ -41,6 +41,7 @@ class WebViewAdapterSettingsService {
   /// 判断请求是否应走 WebView 适配器
   bool shouldUseWebView(Uri uri) {
     if (!enabled) return false;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) return false;
     final baseHost = Uri.parse(AppConstants.baseUrl).host;
     // 仅主域名（排除 CDN、ping 等子域名）
     if (uri.host != baseHost) return false;
