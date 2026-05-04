@@ -1,0 +1,72 @@
+name: Build iOS Unsigned Test IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'ios-realtime-off-*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup iOS Rust target
+        run: rustup target add aarch64-apple-ios
+
+      - name: Configure Git for CocoaPods
+        run: git config --global url."https://x-access-token:${{ github.token }}@github.com/".insteadOf "https://github.com/"
+
+      - name: Generate CA certificates
+        working-directory: core/doh_proxy
+        run: cargo run --bin gen_ca
+
+      - name: Generate l10n
+        run: bash scripts/gen_l10n.sh --merge
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build DOH Proxy for iOS
+        working-directory: core/doh_proxy
+        run: cargo rustc --release --target aarch64-apple-ios --features ech --lib --crate-type staticlib
+
+      - name: Copy iOS native libraries
+        run: |
+          mkdir -p ios/rust_libs/device
+          cp core/doh_proxy/target/aarch64-apple-ios/release/libdoh_proxy.a ios/rust_libs/device/
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p dist build/ios/iphoneos/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/iphoneos/Payload/
+          cd build/ios/iphoneos
+          zip -r fluxdo-unsigned.ipa Payload
+          mv fluxdo-unsigned.ipa ../../../dist/
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluxdo-ios-unsigned-ipa
+          path: dist/fluxdo-unsigned.ipa
+          if-no-files-found: error
+          overwrite: true
